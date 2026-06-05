@@ -1,0 +1,211 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["db_acesso_unificado"]
+}
+
+model AUDITORIA {
+  AUDI_ID              Int       @id @default(autoincrement())
+  FUNC_ID              Int
+  SIST_ID              Int
+  TELA_ID              Int
+  AUDI_DATA            DateTime? @default(now()) @db.Timestamp(6)
+  AUDI_OPERACAO        String?
+  AUDI_VALOR_OLD       String?
+  AUDI_VALOR_NEW       String?
+  AUDI_HOST            String?   @db.Char(255)
+  AUDI_NOME_MAQUINA    String?   @db.Char(255)
+  AUDI_NOME_USU_LOGADO String?   @db.Char(255)
+  SISTEMA              SISTEMA   @relation(fields: [SIST_ID], references: [SIST_ID], onDelete: Cascade, onUpdate: Restrict, map: "FK_AUDITORIA_SISTEMA")
+  TELA                 TELA      @relation(fields: [TELA_ID], references: [TELA_ID], onDelete: Cascade, onUpdate: Restrict, map: "FK_AUDITORIA_TELA")
+
+  @@schema("db_acesso_unificado")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model FUNCIONALIDADE {
+  FUNI_ID             Int                 @id @default(autoincrement())
+  TIFU_ID             Int
+  FUNI_NOME           String              @db.Char(100)
+  FUNI_DESCRICAO      String              @db.Char(255)
+  FUNI_CADASTRO       DateTime?           @default(now()) @db.Timestamp(6)
+  FUNI_ATIVO          Int?                @default(1)
+  FUNI_EXCLUIDO       Int?                @default(0)
+  TIPO_FUNCIONALIDADE TIPO_FUNCIONALIDADE @relation(fields: [TIFU_ID], references: [TIFU_ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_FUNCIONALIDADE_TIPO_FUNCIONALIDADE")
+
+  @@schema("db_acesso_unificado")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model FUNCIONALIDADE_TELA {
+  FUTE_ID       Int       @id @default(autoincrement())
+  FUNI_ID       Int
+  TELA_ID       Int
+  FUTE_CADASTRO DateTime? @default(now()) @db.Timestamp(6)
+  FUTE_ATIVO    Int?      @default(1)
+  FUTE_EXCLUIDO Int?      @default(0)
+
+  @@schema("db_acesso_unificado")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model FUNCIONALIDADE_TELA_PERFIL {
+  FUTP_ID       Int       @id @default(autoincrement())
+  FUTE_ID       Int
+  PERF_ID       Int
+  FUTP_CADASTRO DateTime? @default(now()) @db.Timestamp(6)
+  FUTP_ATIVO    Int?      @default(1)
+  FUTP_EXCLUIDO Int?      @default(0)
+
+  @@schema("db_acesso_unificado")
+}
+
+model FUNCIONARIO {
+  FUNC_ID                   Int                         @id @default(autoincrement())
+  FUNC_NOME                 String                      @db.Char(100)
+  FUNC_LOGIN_AD             String                      @unique(map: "unique_func_login_ad") @db.Char(50)
+  FUNC_EMAIL                String                      @db.Char(100)
+  FUNC_MATRICULA            String                      @db.Char(10)
+  FUNC_FOTO                 String?                     @db.Char(150)
+  FUNC_RAMAL                String?                     @db.Char(10)
+  FUNC_CELULAR              String?                     @db.Char(10)
+  FUNC_CADASTRO             DateTime?                   @default(now()) @db.Timestamp(6)
+  FUNC_INATIVACAO           DateTime?                   @db.Timestamp(6)
+  FUNC_ATIVO                Int?                        @default(1)
+  FUNC_EXCLUIDO             Int?                        @default(0)
+  FUNC_AFASTAMENTO_INI      DateTime?                   @db.Date
+  FUNC_AFASTAMENTO_FIM      DateTime?                   @db.Date
+  FUNCIONARIO_SISTEMA_LOGIN FUNCIONARIO_SISTEMA_LOGIN[]
+  USUARIO_SISTEMA_FAVORITO  USUARIO_SISTEMA_FAVORITO[]
+
+  @@schema("db_acesso_unificado")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model FUNCIONARIO_SISTEMA_LOGIN {
+  FUSL_ID       Int         @id @default(autoincrement())
+  FUNC_ID       Int
+  SIST_ID       Int
+  FUSL_CADASTRO DateTime?   @default(now()) @db.Timestamp(6)
+  FUSL_ATIVO    Int?        @default(1)
+  FUSL_EXCLUIDO Int?        @default(0)
+  FUNCIONARIO   FUNCIONARIO @relation(fields: [FUNC_ID], references: [FUNC_ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_FUSL_FUNC")
+
+  @@schema("db_acesso_unificado")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model LOGIN_PERFIL {
+  LOPE_ID       Int       @id @default(autoincrement())
+  FUSL_ID       Int
+  PERF_ID       Int
+  LOPE_CADASTRO DateTime? @default(now()) @db.Timestamp(6)
+  LOPE_ATIVO    Int?      @default(1)
+  LOPE_EXCLUIDO Int?      @default(0)
+
+  @@schema("db_acesso_unificado")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model LOGIN_PERFIL_USUARIO_EXTERNO {
+  LPUE_ID       Int       @id @default(autoincrement())
+  LOPE_ID       Int
+  USEX_ID       Int
+  LPUE_CADASTRO DateTime? @default(now()) @db.Timestamp(6)
+  LPUE_ATIVO    Int?      @default(1)
+  LPUE_EXCLUIDO Int?      @default(0)
+
+  @@schema("db_acesso_unificado")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model PERFIL {
+  PERF_ID        Int       @id @default(autoincrement())
+  PERF_CODIGO    String    @db.Char(100)
+  PERF_NOME      String    @db.Char(100)
+  PERF_DESCRICAO String    @db.Char(255)
+  PERF_CADASTRO  DateTime? @default(now()) @db.Timestamp(6)
+  PERF_ATIVO     Int?      @default(1)
+  PERF_EXCLUIDO  Int?      @default(0)
+
+  @@schema("db_acesso_unificado")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model SISTEMA {
+  SIST_ID                  Int                        @id @default(autoincrement())
+  SIST_CODIGO              String                     @db.Char(100)
+  SIST_NOME                String                     @db.Char(100)
+  SIST_DESCRICAO           String                     @db.Char(255)
+  SIST_URL                 String                     @db.Char(100)
+  SIST_CADASTRO            DateTime?                  @default(now()) @db.Timestamp(6)
+  SIST_ATIVO               Int?                       @default(1)
+  SIST_EXCLUIDO            Int?                       @default(0)
+  AUDITORIA                AUDITORIA[]
+  USUARIO_SISTEMA_FAVORITO USUARIO_SISTEMA_FAVORITO[]
+
+  @@schema("db_acesso_unificado")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model TELA {
+  TELA_ID       Int         @id @default(autoincrement())
+  SIST_ID       Int
+  TELA_NOME     String      @db.Char(100)
+  TELA_INICIAL  Int?
+  TELA_URL      String      @db.Char(100)
+  TELA_CADASTRO DateTime?   @default(now()) @db.Timestamp(6)
+  TELA_ATIVO    Int?        @default(1)
+  TELA_EXCLUIDO Int?        @default(0)
+  AUDITORIA     AUDITORIA[]
+
+  @@schema("db_acesso_unificado")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model TIPO_FUNCIONALIDADE {
+  TIFU_ID        Int              @id @default(autoincrement())
+  TIFU_NOME      String           @db.Char(100)
+  TIFU_CADASTRO  DateTime?        @default(now()) @db.Timestamp(6)
+  TIFU_ATIVO     Int?             @default(1)
+  TIFU_EXCLUIDO  Int?             @default(0)
+  FUNCIONALIDADE FUNCIONALIDADE[]
+
+  @@schema("db_acesso_unificado")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model USUARIO_EXTERNO {
+  USEX_ID          Int       @id @default(autoincrement())
+  USEX_LOGIN       String    @db.Char(100)
+  USEX_NOME        String    @db.Char(100)
+  USEX_SENHA       String    @db.Char(100)
+  USEX_DESCRICAO   String    @db.Char(255)
+  USEX_CPF_CNPJ    String    @db.Char(20)
+  USEX_EMAIL       String    @db.Char(100)
+  USEX_FOTO        String    @db.Char(150)
+  USEX_TELEFONE    String    @db.Char(20)
+  USEX_CELULAR     String    @db.Char(20)
+  USEX_TP_CPF_CNPJ Int?
+  USEX_NOVO_ACESSO Int?      @default(1)
+  USEX_CADASTRO    DateTime? @default(now()) @db.Timestamp(6)
+  USEX_INATIVACAO  DateTime? @default(now()) @db.Timestamp(6)
+  USEX_ATIVO       Int?      @default(1)
+  USEX_EXCLUIDO    Int?      @default(0)
+
+  @@schema("db_acesso_unificado")
+}
+
+model USUARIO_SISTEMA_FAVORITO {
+  FUNC_ID     Int
+  SISTEMA_ID  Int
+  FUNCIONARIO FUNCIONARIO @relation(fields: [FUNC_ID], references: [FUNC_ID], onUpdate: NoAction)
+  SISTEMA     SISTEMA     @relation(fields: [SISTEMA_ID], references: [SIST_ID], onUpdate: NoAction)
+
+  @@id([FUNC_ID, SISTEMA_ID])
+  @@schema("db_acesso_unificado")
+}
