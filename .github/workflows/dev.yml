@@ -1,0 +1,211 @@
+# Descomentei todo o conteúdo do arquivo prd.yml para evitar conflitos.
+# name: Build e Deploy para Ambiente Air-Gapped
+
+# on:
+#   push:
+#     branches:
+#       - dev
+#   workflow_dispatch:
+
+# jobs:
+#   # ----------------------------------------------------------------
+#   # JOB 1.1: Construir a imagem do BACK-END
+#   # ----------------------------------------------------------------
+#   build-and-push-backend:
+#     name: 📦 Build e Push do Back-end
+#     runs-on: self-hosted
+#     permissions:
+#       contents: read
+#       packages: write
+#     outputs:
+#       image_tag: ${{ steps.meta.outputs.version }}
+
+#     steps:
+#       - name: 📥 Checkout do repositório
+#         uses: actions/checkout@v4
+
+#       - name: 🔐 Login no GitHub Container Registry
+#         uses: docker/login-action@v3
+#         with:
+#           registry: ghcr.io
+#           username: automaFJS
+#           password: ${{ secrets.GH_TOKEN }}
+
+#       - name: 🏷️ Gera a tag da imagem do Back-end
+#         id: meta
+#         uses: docker/metadata-action@v5
+#         with:
+#           images: ghcr.io/fundacaojosesilveir/gs-backend
+#           tags: type=sha,prefix=sha-,format=short
+
+#       - name: 🏗️ Build e Push da imagem Docker do Back-end
+#         uses: docker/build-push-action@v5
+#         with:
+#           context: ./back-end
+#           push: true
+#           tags: ${{ steps.meta.outputs.tags }}
+#           labels: ${{ steps.meta.outputs.labels }}
+
+#   # ----------------------------------------------------------------
+#   # JOB 1.2: Construir a imagem do FRONT-END (NOVO JOB)
+#   # ----------------------------------------------------------------
+#   build-and-push-frontend: # <-- NOVO JOB
+#     name: 📦 Build e Push do Front-end
+#     runs-on: self-hosted
+#     permissions:
+#       contents: read
+#       packages: write
+#     outputs:
+#       image_tag: ${{ steps.meta.outputs.version }}
+
+#     steps:
+#       - name: 📥 Checkout do repositório
+#         uses: actions/checkout@v4
+
+#       - name: 🔐 Login no GitHub Container Registry
+#         uses: docker/login-action@v3
+#         with:
+#           registry: ghcr.io
+#           username: automaFJS
+#           password: ${{ secrets.GH_TOKEN }}
+
+#       - name: 🏷️ Gera a tag da imagem do Front-end
+#         id: meta
+#         uses: docker/metadata-action@v5
+#         with:
+#           images: ghcr.io/fundacaojosesilveir/gs-frontend
+#           tags: type=sha,prefix=sha-,format=short
+
+#       - name: 🏗️ Build e Push da imagem Docker do Front-end
+#         uses: docker/build-push-action@v5
+#         with:
+#           context: ./front-end # <-- DIRETÓRIO DO FRONT-END
+#           push: true
+#           tags: ${{ steps.meta.outputs.tags }}
+#           labels: ${{ steps.meta.outputs.labels }}
+#           build-args: |
+#             NEXT_PUBLIC_BASE_URL=${{ secrets.NEXT_PUBLIC_BASE_URL }}
+#             NEXT_PUBLIC_JWT_SECRET=${{ secrets.JWT_SECRET }}
+
+#   # ----------------------------------------------------------------
+#   # JOB 2: Transferir AMBAS as imagens e fazer o deploy
+#   # ----------------------------------------------------------------
+#   deploy-and-production:
+#     name: 🚚 Deploy para Servidor Air-Gapped
+#     needs: [build-and-push-backend, build-and-push-frontend]
+#     if: success()
+#     runs-on: self-hosted
+
+#     env:
+#       DEST_SERVER: "172.16.0.5"
+#       DEST_PATH: "/opt/gs"
+#       REMOTE_USER: "root"
+#       # Variáveis do Back-end
+#       BACKEND_IMAGE_NAME: ghcr.io/fundacaojosesilveir/gs-backend
+#       BACKEND_IMAGE_TAG: ${{ needs.build-and-push-backend.outputs.image_tag }}
+#       # Variáveis do Front-end (NOVO)
+#       FRONTEND_IMAGE_NAME: ghcr.io/fundacaojosesilveir/gs-frontend
+#       FRONTEND_IMAGE_TAG: ${{ needs.build-and-push-frontend.outputs.image_tag }}
+
+#     steps:
+#       - name: 🔐 Login no GitHub Container Registry
+#         uses: docker/login-action@v3
+#         with:
+#           registry: ghcr.io
+#           username: ${{ github.repository_owner }}
+#           password: ${{ secrets.GH_TOKEN }}
+
+#       - name: 📥 Pull das imagens do Registry
+#         run: |
+#           docker pull ${{ env.BACKEND_IMAGE_NAME }}:${{ env.BACKEND_IMAGE_TAG }}
+#           docker pull ${{ env.FRONTEND_IMAGE_NAME }}:${{ env.FRONTEND_IMAGE_TAG }}
+
+#       - name: 📦 Salva as imagens em arquivos .tar
+#         run: |
+#           docker save -o gs-backend.tar ${{ env.BACKEND_IMAGE_NAME }}:${{ env.BACKEND_IMAGE_TAG }}
+#           docker save -o gs-frontend.tar ${{ env.FRONTEND_IMAGE_NAME }}:${{ env.FRONTEND_IMAGE_TAG }}
+
+#       - name: ⚙️ Configura a chave SSH
+#         run: |
+#           mkdir -p ~/.ssh
+#           echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
+#           chmod 600 ~/.ssh/id_ed25519
+#           ssh-keyscan -H ${{ env.DEST_SERVER }} >> ~/.ssh/known_hosts
+
+#       # O passo de criar o .env permanece o mesmo, focado no back-end
+#       # Passo a ser usado no seu workflow do GitHub Actions
+
+#       - name: ⚙️ Cria o arquivo .env unificado
+#         run: |
+#           echo "## Variaveis de Imagem (do Pipeline)" > .env
+#           echo "FRONTEND_IMAGE_NAME=${{ env.FRONTEND_IMAGE_NAME }}" >> .env
+#           echo "FRONTEND_IMAGE_TAG=${{ env.FRONTEND_IMAGE_TAG }}" >> .env
+#           echo "BACKEND_IMAGE_NAME=${{ env.BACKEND_IMAGE_NAME }}" >> .env
+#           echo "BACKEND_IMAGE_TAG=${{ env.BACKEND_IMAGE_TAG }}" >> .env
+
+#           echo "" >> .env
+#           echo "## Variaveis do Frontend (dos Secrets)" >> .env.local
+#           echo "NEXT_PUBLIC_BASE_URL=${{ secrets.NEXT_PUBLIC_BASE_URL }}" >> .env.local
+#           echo "NEXT_PUBLIC_JWT_SECRET=${{ secrets.JWT_SECRET }}" >> .env.local
+
+#           echo "" >> .env
+#           echo "## Variaveis do Backend (dos Secrets)" >> .env
+#           echo "ORACLE_LIB=${{ secrets.ORACLE_LIB }}" >> .env
+#           echo "hostMVTRN=${{ secrets.HOST_MV_TRN }}" >> .env
+#           echo "userMVTRN=${{ secrets.USER_MV_TRN }}" >> .env
+#           echo "passwordMVTRN=${{ secrets.PASSWORD_MV_TRN }}" >> .env
+#           echo "hostMVPRD=${{ secrets.HOST_MV_PRD }}" >> .env
+#           echo "userMVPRD=${{ secrets.USER_MV_PRD }}" >> .env
+#           echo "passwordMVPRD=${{ secrets.PASSWORD_MV_PRD }}" >> .env
+#           echo "AD_URL=${{ secrets.AD_URL }}" >> .env
+#           echo "AD_BASE_DN=${{ secrets.AD_BASE_DN }}" >> .env
+#           echo "AD_USERNAME=${{ secrets.AD_USERNAME }}" >> .env
+#           echo "AD_PASSWORD=${{ secrets.AD_PASSWORD }}" >> .env
+#           echo "PORT=${{ secrets.PORT }}" >> .env
+#           echo "SEQ_URL=${{ secrets.SEQ_URL }}" >> .env
+#           echo "SEQ_API=${{ secrets.SEQ_API }}" >> .env
+#           echo "DATABASE_URL=${{ secrets.DATABASE_URL }}" >> .env
+#           echo "JWT_SECRET=${{ secrets.JWT_SECRET }}" >> .env
+
+#       - name: 🧐 Verifica se o segredo SSH foi carregado
+#         run: |
+#           if [ -z "${{ secrets.SSH_PRIVATE_KEY }}" ]; then
+#             echo "ERRO CRÍTICO: O segredo SSH_PRIVATE_KEY está VAZIO ou não foi encontrado."
+#             exit 1
+#           else
+#             echo "SUCESSO: O segredo SSH_PRIVATE_KEY foi carregado (o conteúdo não será mostrado por segurança)."
+#           fi
+
+#       - name: 🚚 Transfere os artefatos para o servidor offline
+#         uses: appleboy/scp-action@v0.1.7
+#         with:
+#           host: ${{ env.DEST_SERVER }}
+#           username: ${{ env.REMOTE_USER }}
+#           key: ${{ secrets.SSH_PRIVATE_KEY }}
+#           port: 22
+#           source: "gs-backend.tar,gs-frontend.tar,docker-compose.yml,.env,.env.local"
+#           target: ${{ env.DEST_PATH }}/
+
+#       - name: 🚀 Executa o deploy remoto via SSH
+#         uses: appleboy/ssh-action@v1.0.3
+#         with:
+#           host: ${{env.DEST_SERVER}}
+#           username: ${{ env.REMOTE_USER }}
+#           key: ${{ secrets.SSH_PRIVATE_KEY }}
+#           port: 22
+#           script: |
+#             set -ex
+#             cd ${{ env.DEST_PATH }}
+
+#             echo "Carregando novas imagens..."
+#             docker load -i gs-backend.tar
+#             docker load -i gs-frontend.tar
+
+#             echo "Iniciando aplicação com as novas imagens..."
+#             # O docker-compose lerá as tags das variáveis de ambiente
+#             export BACKEND_IMAGE_TAG=${{ env.BACKEND_IMAGE_TAG }}
+#             export FRONTEND_IMAGE_TAG=${{ env.FRONTEND_IMAGE_TAG }}
+#             docker-compose -f docker-compose.yml up -d --remove-orphans
+
+#             echo "Limpando artefatos..."
+#             rm gs-backend.tar gs-frontend.tar
